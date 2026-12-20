@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Payment - {{ vehicle_number }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 28px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        h1 { font-size: 1.4rem; margin-bottom: 6px; }
+        .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+        .qr-wrap {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .qr-wrap img {
+            width: 150px;
+            height: 150px;
+            background: #fff;
+            padding: 6px;
+            border-radius: 10px;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #334155;
+            font-size: 0.95rem;
+        }
+        .row span:first-child { color: #94a3b8; }
+        .total {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #22c55e;
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: #22c55e;
+            color: #052e16;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        button:disabled { background: #475569; color: #cbd5e1; cursor: not-allowed; }
+        .banner {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            display: none;
+        }
+        .banner.ok { display: block; background: rgba(34,197,94,0.2); color: #86efac; border: 1px solid #22c55e; }
+        .back { display: block; text-align: center; margin-top: 16px; color: #38bdf8; text-decoration: none; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Smart Parking Checkout</h1>
+        <div class="sub">Unique Real-Time QR Payment Portal (₹30/hour, minimum ₹30)</div>
+
+        {% if error %}
+            <p style="color: #fca5a5;">{{ error }}</p>
+        {% else %}
+            <div class="qr-wrap">
+                <img src="/qr/{{ session.vehicle_number }}.png" alt="Unique QR for {{ session.vehicle_number }}">
+            </div>
+            <div class="row"><span>Vehicle Number</span><strong>{{ session.vehicle_number }}</strong></div>
+            <div class="row"><span>Entry Time</span><span>{{ session.entry_time }}</span></div>
+            <div class="row"><span>Exit Time</span><span>{{ session.exit_time }}</span></div>
+            <div class="row"><span>Parking Duration</span><span>{{ session.duration_text }}</span></div>
+            <div class="row"><span>Status</span><span id="statusText">{{ session.status }}</span></div>
+
+            <div class="total">Total Due: ₹{{ '%.2f'|format(session.amount_due) }}</div>
+
+            {% if session.status == 'Paid' %}
+                <button disabled>Already Paid</button>
+                <div class="banner ok">Payment Completed &mdash; Gate Open</div>
+            {% else %}
+                <button id="payBtn" onclick="markAsPaid()">Mark as Paid (₹{{ '%.2f'|format(session.amount_due) }})</button>
+                <div class="banner" id="payBanner"></div>
+            {% endif %}
+        {% endif %}
+
+        <a class="back" href="/">&larr; Back to Dashboard</a>
+    </div>
+
+    <script>
+        async function markAsPaid() {
+            const btn = document.getElementById("payBtn");
+            btn.disabled = true;
+            btn.textContent = "Processing...";
+            const res = await fetch("/pay/{{ vehicle_number }}/confirm", { method: "POST" });
+            const data = await res.json();
+            const banner = document.getElementById("payBanner");
+            if (data.ok) {
+                document.getElementById("statusText").textContent = "Paid";
+                btn.textContent = "Paid";
+                banner.className = "banner ok";
+                banner.textContent = "Payment Successful — Gate Open!";
+            } else {
+                btn.disabled = false;
+                btn.textContent = "Mark as Paid";
+                alert(data.message || "Payment failed");
+            }
+        }
+    </script>
+</body>
+</html>
